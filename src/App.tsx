@@ -11,7 +11,7 @@ import {CollaborationPlugin} from '@lexical/react/LexicalCollaborationPlugin';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import * as Y from 'yjs';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, toast } from 'react-hot-toast';
 
 import Editor from './Editor';
 import ExampleTheme from './ExampleTheme';
@@ -87,7 +87,7 @@ export default function App() {
 
   const handleLoadDocument = () => {
     if (!documentId.trim()) {
-      alert('Please enter a document ID');
+      toast.error('Please enter a document ID');
       return;
     }
     
@@ -111,31 +111,6 @@ export default function App() {
     setTimeout(() => {
       console.log('Setting new document ID after cleanup:', newDocId);
       setCurrentDocumentId(newDocId); // Set new ID to force remount
-    }, 500);
-  };
-
-  const handleCreateNewDocument = () => {
-    const newId = 'doc_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    console.log('Creating new document:', newId);
-    
-    // Disconnect current provider if exists
-    if (yjsProvider) {
-      console.log('Disconnecting current provider');
-      yjsProvider.disconnect();
-      setYjsProvider(null);
-    }
-    
-    // Reset all states and force a complete re-render
-    setDocumentId(newId);
-    setCurrentDocumentId(''); // Clear first to force unmount
-    setIsLoading(true);
-    setConnected(false);
-    setActiveUsers([]);
-    
-    // Force a longer delay to ensure complete cleanup
-    setTimeout(() => {
-      console.log('Setting new document ID after cleanup:', newId);
-      setCurrentDocumentId(newId); // Set new ID to force remount
     }, 500);
   };
 
@@ -168,6 +143,12 @@ export default function App() {
       provider.on('status', (event) => {
         setConnected(event.status === 'connected');
         console.log('Provider status for', docId, ':', event.status);
+        
+        if (event.status === 'connected') {
+          toast.success('Connected to collaboration server');
+        } else if (event.status === 'disconnected') {
+          toast.error('Disconnected from collaboration server');
+        }
       });
 
       // Listen for document sync events
@@ -175,6 +156,7 @@ export default function App() {
         console.log('Document sync status for', docId, ':', isSynced);
         if (isSynced) {
           setIsLoading(false);
+          toast.success('Document synchronized successfully');
         }
       });
 
@@ -225,7 +207,7 @@ export default function App() {
               type="text"
               value={documentId}
               onChange={(e) => setDocumentId(e.target.value)}
-              placeholder="Enter document ID to load or create"
+              placeholder="Enter document ID to load"
               style={{
                 padding: '8px 12px',
                 border: '1px solid #ced4da',
@@ -253,19 +235,6 @@ export default function App() {
             }}
           >
             Load Document
-          </button>
-          <button
-            onClick={handleCreateNewDocument}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: '#28a745',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
-          >
-            Create New
           </button>
         </div>
         {currentDocumentId && (
@@ -295,23 +264,6 @@ export default function App() {
           >
             {connected ? 'Disconnect' : 'Connect'}
           </button>
-        </p>
-        <p>
-          <b>My Name:</b>{' '}
-          <input
-            type="text"
-            value={userProfile.name}
-            onChange={(e) =>
-              setUserProfile((profile) => ({...profile, name: e.target.value}))
-            }
-          />{' '}
-          <input
-            type="color"
-            value={userProfile.color}
-            onChange={(e) =>
-              setUserProfile((profile) => ({...profile, color: e.target.value}))
-            }
-          />
         </p>
         <p>
           <b>Active users:</b>{' '}
@@ -374,7 +326,7 @@ export default function App() {
         }}>
           <div>
             <h3>Welcome to Collaborative Editor</h3>
-            <p>Enter a document ID above to load an existing document or create a new one to start collaborating.</p>
+            <p>Enter a document ID above to load an existing document and start collaborating.</p>
           </div>
         </div>
       )}
