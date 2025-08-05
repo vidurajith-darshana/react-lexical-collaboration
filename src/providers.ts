@@ -18,12 +18,61 @@ export function createWebsocketProvider(
 
   console.log('Creating WebsocketProvider for document:', id);
   
+  // Get token from localStorage
+  const token = localStorage.getItem('authToken');
+  const wsUrl = `ws://localhost:1000/${id}?token=${token}`;
+  
   // @ts-expect-error TODO: FIXME
-  const provider = new WebsocketProvider('ws://localhost:1000', id, doc, {
+  const provider = new WebsocketProvider(wsUrl, id, doc, {
     connect: false,
-    // Faster sync for better responsiveness
     resyncInterval: 2000,
     maxBackoffTime: 2000,
+  });
+  
+  // Handle authentication errors from server
+  provider.on('message', (message) => {
+    try {
+      const data = JSON.parse(message);
+      if (data.type === 'error') {
+        // Disconnect provider to prevent reconnection loop
+        provider.disconnect();
+        
+        import('react-hot-toast').then(({ toast }) => {
+          switch (data.code) {
+            case 'TOKEN_MISSING':
+              toast.error('Authentication token is missing. Please log in again.');
+              break;
+            case 'TOKEN_INVALID':
+              toast.error('Authentication token is invalid. Please log in again.');
+              break;
+            case 'TOKEN_EXPIRED':
+              toast.error('Authentication token has expired. Please log in again.');
+              break;
+            case 'CONNECTION_FAILED':
+              toast.error('Failed to connect to collaboration server.');
+              break;
+            default:
+              toast.error('Authentication error occurred.');
+          }
+        });
+      }
+    } catch (e) {
+      // Not a JSON error message, ignore
+    }
+  });
+  
+  // Handle connection status changes
+  provider.on('status', (event) => {
+    console.log('Provider status:', event.status);
+    
+    if (event.status === 'disconnected') {
+      // Disconnect to prevent reconnection attempts
+      provider.disconnect();
+      
+      import('react-hot-toast').then(({ toast }) => {
+        toast.error('Connection failed. Please check your authentication and try again.');
+      });
+    }
   });
   
   console.log('WebsocketProvider created for document:', id);

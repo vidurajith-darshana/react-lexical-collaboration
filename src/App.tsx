@@ -11,6 +11,7 @@ import {CollaborationPlugin} from '@lexical/react/LexicalCollaborationPlugin';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react';
 import * as Y from 'yjs';
+import { Toaster } from 'react-hot-toast';
 
 import Editor from './Editor';
 import ExampleTheme from './ExampleTheme';
@@ -205,6 +206,8 @@ export default function App() {
 
   return (
     <div ref={containerRef}>
+      <Toaster position="top-right" />
+      
       {/* Document ID Input Section */}
       <div style={{
         padding: '20px',

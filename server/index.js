@@ -1,10 +1,13 @@
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
 import { WebSocket } from 'ws';
+import jwt from 'jsonwebtoken';
+import 'dotenv/config'
 
-const PROXY_PORT = 1000;
-const Y_WEBSOCKET_PORT = 1234;
+const PROXY_PORT = process.env.PROXY_PORT;
+const Y_WEBSOCKET_PORT = process.env.Y_WEBSOCKET_PORT;
 const Y_WEBSOCKET_URL = `ws://localhost:${Y_WEBSOCKET_PORT}`;
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // Create HTTP server
 const server = createServer((req, res) => {
@@ -27,6 +30,30 @@ wss.on('connection', (ws, req) => {
   console.log(`New client connected: ${connectionId}`);
   console.log(`User-Agent: ${userAgent}`);
   console.log(`Request URL: ${req.url}`);
+  
+  // Extract token from query parameters
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const tokenParam = url.searchParams.get('token')
+  
+  // Validate token
+  if (!tokenParam) {
+    ws.send(JSON.stringify({ type: 'error', code: 'TOKEN_MISSING' }));
+    ws.close(1008, 'No token');
+    return;
+  }
+
+  const token = tokenParam.split("/")[0];
+  
+  try {
+    console.log(token)
+    jwt.verify(token, JWT_SECRET);
+    console.log(`[${connectionId}] Token validated`);
+  } catch (error) {
+    const code = error.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID';
+    ws.send(JSON.stringify({ type: 'error', code }));
+    ws.close(1008, 'Invalid token');
+    return;
+  }
   
   // Try to extract document ID from the URL
   let documentId = null;
@@ -82,6 +109,7 @@ wss.on('connection', (ws, req) => {
           
           yWebsocketConnection.on('error', (error) => {
             console.error(`[${connectionId}] Y-WebSocket error for document ${documentId}:`, error);
+            ws.send(JSON.stringify({ type: 'error', code: 'CONNECTION_FAILED' }));
           });
           
           yWebsocketConnection.on('open', () => {
